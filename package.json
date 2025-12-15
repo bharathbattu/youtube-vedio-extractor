@@ -6,8 +6,10 @@
     "node": ">=18.0.0"
   },
   "scripts": {
+    "predev": "node scripts/setup-ytdlp.js",
     "dev": "next dev",
     "build": "next build",
+    "postbuild": "node scripts/setup-ytdlp.js",
     "start": "next start",
     "lint": "next lint",
     "lint:fix": "next lint --fix",
@@ -18,7 +20,7 @@
     "test:coverage": "vitest --coverage",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",
-    "postinstall": "node scripts/setup-yt-dlp.js"
+    "setup": "node scripts/setup-ytdlp.js"
   },
   "dependencies": {
     "@distube/ytdl-core": "^4.16.12",

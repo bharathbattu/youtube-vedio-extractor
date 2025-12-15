@@ -33,4 +33,5 @@ yarn-error.log*
 
 # binaries
 /bin
+node_modules/.bin/yt-dlp*
 

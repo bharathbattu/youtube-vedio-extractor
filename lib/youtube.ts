@@ -4,19 +4,20 @@
 
 import { YoutubeTranscript } from 'youtube-transcript';
 import ytdl from '@distube/ytdl-core';
-import { execFile } from 'child_process';
+import { create as createYtDlp } from 'yt-dlp-exec';
 import { promises as fs } from 'fs';
-import * as fsSync from 'fs';
 import path from 'path';
 import os from 'os';
-import { promisify } from 'util';
 
 import type { VideoMetadata, TranscriptItem } from '@/types/video';
 import { videoIdSchema } from '@/lib/validations';
 import { withTimeout, retry } from '@/lib/utils';
 import { API_CONFIG, AUDIO_CONFIG } from '@/lib/constants';
 
-const execFileAsync = promisify(execFile);
+// Configure yt-dlp with explicit binary path
+const binaryName = process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp';
+const binaryPath = path.join(process.cwd(), 'node_modules', '.bin', binaryName);
+const ytDlpExec = createYtDlp(binaryPath);
 
 /**
  * Custom error class for YouTube operations
@@ -140,23 +141,6 @@ export async function fetchTranscript(videoId: string): Promise<string | null> {
 }
 
 /**
- * Get the correct yt-dlp binary path based on platform
- */
-function getYtDlpPath(): string {
-  const binName = process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp';
-  const binDirPath = path.join(process.cwd(), 'bin', binName);
-  const localPath = path.join(process.cwd(), binName);
-  
-  // Check bin directory first (preferred for Vercel/Production)
-  if (fsSync.existsSync(binDirPath)) {
-    return binDirPath;
-  }
-  
-  // Fallback to local directory
-  return localPath;
-}
-
-/**
  * Validate YouTube URL for audio download (security check)
  */
 function isValidYouTubeUrlForDownload(url: string): boolean {
@@ -185,33 +169,14 @@ export async function getYouTubeAudioFile(youtubeUrl: string): Promise<string> {
   const tempDir = os.tmpdir();
   const fileName = `yt_audio_${Date.now()}_${Math.random().toString(36).substring(2, 8)}.m4a`;
   const filePath = path.join(tempDir, fileName);
-  const binaryPath = getYtDlpPath();
-
-  // Check if binary exists
-  try {
-    await fs.access(binaryPath);
-  } catch {
-    throw new YouTubeError(
-      `yt-dlp binary not found at ${binaryPath}`,
-      'AUDIO_DOWNLOAD_FAILED'
-    );
-  }
 
   try {
-    // Add extractor args to suppress JS warning and improve stability
-    const args = [
-      '-f', AUDIO_CONFIG.YT_DLP_FORMAT,
-      '-o', filePath,
-      '--no-playlist',
-      '--no-warnings',
-      '--extractor-args', 'youtube:player_client=default',
-      youtubeUrl,
-    ];
-
-    console.log(`Executing yt-dlp: ${binaryPath} ${args.join(' ')}`);
-
-    await execFileAsync(binaryPath, args, {
-      timeout: API_CONFIG.REQUEST_TIMEOUT_MS,
+    // Use yt-dlp-exec package which handles binary management automatically
+    await ytDlpExec(youtubeUrl, {
+      format: AUDIO_CONFIG.YT_DLP_FORMAT,
+      output: filePath,
+      noPlaylist: true,
+      noWarnings: true,
     });
 
     // Verify file was created
@@ -233,13 +198,9 @@ export async function getYouTubeAudioFile(youtubeUrl: string): Promise<string> {
 
     console.error('yt-dlp error:', error);
     
-    // Enhance error message with stderr if available
-    let errorMessage = 'Failed to download audio from YouTube';
-    if (error instanceof Error && 'stderr' in error) {
-      errorMessage += `: ${(error as any).stderr}`;
-    } else if (error instanceof Error) {
-      errorMessage += `: ${error.message}`;
-    }
+    const errorMessage = error instanceof Error 
+      ? `Failed to download audio from YouTube: ${error.message}`
+      : 'Failed to download audio from YouTube';
 
     throw new YouTubeError(
       errorMessage,

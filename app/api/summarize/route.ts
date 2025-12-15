@@ -87,16 +87,35 @@ export async function POST(request: Request) {
 
     let finalTranscript = transcript;
 
-    // Fallback to Deepgram if no transcript available
+    // Fallback to audio transcription (only available in local environment)
     if (!finalTranscript) {
-      console.log(`[${requestId}] No transcript available, trying Deepgram...`);
+      console.log(`[${requestId}] No transcript available`);
+      
+      // Check if we're in a serverless environment (Vercel/Lambda)
+      const isServerless = process.env.VERCEL === '1' || !!process.env.AWS_LAMBDA_FUNCTION_NAME;
+      
+      if (isServerless) {
+        console.warn(`[${requestId}] Audio transcription not available in serverless environment`);
+        return NextResponse.json(
+          { 
+            success: false,
+            error: 'No captions available for this video',
+            details: 'This video does not have captions or subtitles. Please try a video with captions enabled, or use the local development environment for audio transcription support.',
+            code: API_ERROR_CODES.TRANSCRIPT_UNAVAILABLE,
+          },
+          { status: HTTP_STATUS.BAD_REQUEST }
+        );
+      }
+
+      // Local environment: try audio transcription with yt-dlp
+      console.log(`[${requestId}] Attempting audio transcription with Deepgram...`);
       
       if (!process.env.DEEPGRAM_API_KEY) {
         return NextResponse.json(
           { 
             success: false,
             error: 'Server configuration error',
-            details: 'DEEPGRAM_API_KEY is missing',
+            details: 'DEEPGRAM_API_KEY is required for audio transcription',
             code: API_ERROR_CODES.INTERNAL_ERROR,
           },
           { status: HTTP_STATUS.INTERNAL_ERROR }

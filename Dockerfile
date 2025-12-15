@@ -9,13 +9,15 @@ RUN apk add --no-cache python3 ffmpeg
 # Set working directory
 WORKDIR /app
 
-# Copy package files and scripts first
+# Copy package files and scripts
 COPY package*.json ./
 COPY scripts/ ./scripts/
 
 # Install dependencies
-# This will also trigger the 'postinstall' script to download yt-dlp
 RUN npm install
+
+# Setup yt-dlp binary
+RUN node scripts/setup-ytdlp.js
 
 # Copy the rest of the application code
 COPY . .
