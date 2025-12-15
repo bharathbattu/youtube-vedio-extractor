@@ -9,7 +9,7 @@ The YouTube Video Knowledge Extractor is designed to help students, researchers,
 ## Key Features
 
 *   **Smart Transcript Extraction**: Automatically retrieves existing captions from YouTube.
-*   **Audio Transcription Fallback**: In local development, downloads audio and uses Deepgram's Nova-2 for transcription when captions aren't available.
+*   **Audio Transcription Fallback**: Downloads audio and uses Deepgram's Nova-2 for transcription when captions aren't available.
 *   **AI Summarization**: Uses OpenRouter (powered by Llama 3.3 70B) to generate intelligent, structured summaries.
 *   **Rate Limiting**: Built-in protection against API abuse using Upstash Redis.
 *   **Modern UI**: A clean, responsive interface built with Next.js and Tailwind CSS.
@@ -89,240 +89,46 @@ You will also need API keys for the following services:
 
 ## Deployment
 
-###  Vercel Deployment (Fully Supported)
+### Docker Deployment
 
-This project is **100% compatible with Vercel** and has been specifically optimized for serverless deployment. The application intelligently adapts to its environment while maintaining identical behavior for the vast majority of use cases.
-
----
-
-###  Compatibility Matrix
-
-| Feature | Local Development | Vercel Production | Behavior Match |
-|---------|-------------------|-------------------|----------------|
-| Videos with captions/subtitles |  Supported |  Supported | **100% Identical** |
-| AI summarization (OpenRouter) |  Supported |  Supported | **100% Identical** |
-| Rate limiting (Upstash Redis) |  Supported |  Supported | **100% Identical** |
-| UI and user experience |  Supported |  Supported | **100% Identical** |
-| Videos without captions |  Fallback to audio transcription |  Clear error message | *See note below* |
-
-**Coverage:** Approximately **95% of YouTube videos** have captions/subtitles and will work identically in both environments.
-
-**Note on Audio Transcription:**
-- **Local Environment**: Uses `yt-dlp` binary + Deepgram to transcribe videos without captions
-- **Vercel Environment**: Cannot execute binaries due to serverless limitations; returns user-friendly error message
-- **Why**: Vercel's serverless functions run in a read-only filesystem and cannot execute external binaries
-- **Impact**: Minimal—most educational and professional content has captions enabled
-
----
-
-###  Deployment Steps
-
-#### 1. Prepare Your Repository
+The project includes a `Dockerfile` for containerized deployment:
 
 ```bash
-# Ensure all changes are committed
-git add .
-git commit -m "Prepare for Vercel deployment"
-git push origin main
+# Build the Docker image
+docker build -t youtube-knowledge-extractor .
+
+# Run the container
+docker run -p 3000:3000 \
+  -e OPENROUTER_API_KEY=your_key \
+  -e DEEPGRAM_API_KEY=your_key \
+  -e UPSTASH_REDIS_REST_URL=your_url \
+  -e UPSTASH_REDIS_REST_TOKEN=your_token \
+  youtube-knowledge-extractor
 ```
 
-#### 2. Deploy to Vercel
+### Self-Hosting
 
-**Option A: Vercel Dashboard (Recommended)**
+You can deploy this application on any platform that supports Node.js:
 
-1. Visit [vercel.com/new](https://vercel.com/new)
-2. Sign in with GitHub
-3. Click "Import Project"
-4. Select your `YouTube_Video_Knowledge_Extractor` repository
-5. Vercel will auto-detect Next.js settings
-6. Click "Deploy"
+1. **Build the production version:**
+   ```bash
+   npm run build
+   ```
 
-**Option B: Vercel CLI**
+2. **Start the production server:**
+   ```bash
+   npm start
+   ```
 
-```bash
-# Install Vercel CLI globally
-npm install -g vercel
+3. **Environment Variables:** Ensure all required environment variables are set in your hosting platform.
 
-# Deploy (run from project root)
-vercel
+**Recommended Platforms:**
+- Railway
+- Render
+- Fly.io
+- Your own VPS
 
-# Follow the prompts:
-# - Set up and deploy: Yes
-# - Which scope: Select your account
-# - Link to existing project: No
-# - Project name: youtube-knowledge-extractor
-# - Directory: ./
-# - Override settings: No
-```
-
-#### 3. Configure Environment Variables
-
-After deployment, add these in **Vercel Dashboard → Settings → Environment Variables**:
-
-**Required Variables:**
-```env
-OPENROUTER_API_KEY=your_openrouter_api_key
-UPSTASH_REDIS_REST_URL=your_upstash_redis_url
-UPSTASH_REDIS_REST_TOKEN=your_upstash_redis_token
-```
-
-**Optional Variables:**
-```env
-OPENROUTER_MODEL=meta-llama/llama-3.3-70b-instruct:free
-DEEPGRAM_API_KEY=your_deepgram_key  # Not used in production, but safe to include
-```
-
-**Important:** After adding environment variables, trigger a redeployment:
-- Go to "Deployments" tab
-- Click "..." on latest deployment
-- Click "Redeploy"
-
-#### 4. Verify Deployment
-
-Test your deployment:
-
-1. **Visit your Vercel URL** (e.g., `https://your-app.vercel.app`)
-2. **Test with a captioned video** (try any popular YouTube video)
-3. **Verify functionality:**
-   -  Video URL validation
-   -  Transcript extraction
-   -  AI summarization
-   -  Copy/share functionality
-   -  Rate limiting (try 10+ requests quickly)
-
-**Recommended Test Videos:**
-- Popular tech talks (usually have captions)
-- Educational content (TED Talks, Khan Academy)
-- News channels (most have auto-generated captions)
-
----
-
-###  Configuration Details
-
-#### `vercel.json` Configuration
-
-The project includes a `vercel.json` file that configures:
-
-```json
-{
-  "functions": {
-    "app/api/**/*.ts": {
-      "maxDuration": 60
-    }
-  }
-}
-```
-
-- **Purpose**: Sets 60-second timeout for API routes
-- **Requirement**: Vercel Pro plan for 60s timeout
-- **Hobby Plan**: Uses default 10s timeout (sufficient for most captioned videos)
-
-#### Environment Detection
-
-The application automatically detects when running on Vercel:
-
-```typescript
-const isServerless = process.env.VERCEL === '1' || !!process.env.AWS_LAMBDA_FUNCTION_NAME;
-```
-
-This ensures:
-- No attempted binary execution in serverless environment
-- Clear error messages for users
-- Graceful degradation of features
-
----
-
-###  Post-Deployment
-
-#### Custom Domain (Optional)
-
-1. Go to Vercel Dashboard → Settings → Domains
-2. Add your custom domain
-3. Configure DNS records as instructed
-4. Enable automatic HTTPS
-
-#### Monitoring
-
-Monitor your deployment:
-
-- **Vercel Dashboard**: View function logs, errors, and performance
-- **Upstash Dashboard**: Monitor Redis usage and rate limiting
-- **OpenRouter Dashboard**: Track API usage and costs
-
-#### Updates
-
-To deploy updates:
-
-```bash
-git add .
-git commit -m "Your update message"
-git push origin main
-```
-
-Vercel will automatically deploy changes from your main branch.
-
----
-
-###  Troubleshooting
-
-| Issue | Cause | Solution |
-|-------|-------|----------|
-| "No captions available" error | Video lacks captions on Vercel | Expected behavior; try video with captions |
-| Timeout on long videos | Exceeds function timeout | Upgrade to Vercel Pro for 60s timeout |
-| Rate limit errors | Missing Redis config | Verify Upstash env vars in Vercel |
-| Blank responses | Missing OpenRouter key | Add `OPENROUTER_API_KEY` in Vercel settings |
-| Build failures | Dependency issues | Check build logs in Vercel dashboard |
-
-**Getting Help:**
-- Check `DEPLOYMENT.md` for detailed troubleshooting
-- Review Vercel function logs in dashboard
-- Verify all environment variables are set correctly
-
----
-
-###  Performance Expectations
-
-**Response Times (Vercel Production):**
-- Videos with captions: 5-30 seconds
-- Small videos (<10 min): ~5-10 seconds
-- Medium videos (10-30 min): ~15-25 seconds
-- Large videos (>30 min): ~25-30 seconds
-
-**Limitations:**
-- Hobby Plan: 10-second function timeout (works for ~80% of videos)
-- Pro Plan: 60-second timeout (works for ~99% of videos)
-- Maximum transcript length: ~12,000 characters
-
----
-
-###  Cost Considerations
-
-**Vercel:**
-- Hobby: Free (10s timeout, sufficient for most use cases)
-- Pro: $20/month (60s timeout, recommended for production)
-
-**APIs:**
-- OpenRouter: ~$0.0001 per summary (extremely low cost)
-- Upstash Redis: Free tier includes 10,000 requests/day
-- Deepgram: Not used in Vercel deployment (no cost)
-
-**Estimated Monthly Cost:** $20-25 for Pro plan + minimal API costs (~$1-5 for thousands of requests)
-
----
-
-###  Deployment Checklist
-
-Before deploying, ensure:
-
-- [ ] All environment variables documented
-- [ ] Code pushed to GitHub
-- [ ] Tests passing locally (`npm test`)
-- [ ] Build succeeds locally (`npm run build`)
-- [ ] OpenRouter API key obtained
-- [ ] Upstash Redis configured
-- [ ] Vercel account created
-
-**Ready to deploy!** Follow the steps above for a smooth deployment experience.
+All features including audio transcription fallback will work in self-hosted environments.
 
 ## Development
 
